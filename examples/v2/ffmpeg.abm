@@ -1,0 +1,65 @@
+---
+version: 2
+id: ffmpeg
+revision: 2
+kind: service
+summary: 视频转码服务
+actions:
+  compress:
+    label: 压缩视频
+    composable: true
+    agent: true
+    parameters:
+      source: {type: resource, resource: video}
+      quality: {type: enum, values: [high, standard, compact]}
+    returns:
+      output: {type: resource, resource: video}
+    run:
+      type: call
+      executor: process.argv@1
+      method: run
+      program: ffmpeg
+      argv:
+        - -nostdin
+        - -v
+        - error
+        - -protocol_whitelist
+        - file
+        - -f
+        - mov
+        - -i
+        - {input: source}
+        - -map
+        - '0:v:0'
+        - -map
+        - '0:a:0?'
+        - -map_metadata
+        - '-1'
+        - -c:v
+        - libx264
+        - -threads
+        - '2'
+        - -preset
+        - veryfast
+        - -crf
+        - {param: quality, map: {high: '20', standard: '25', compact: '31'}}
+        - -c:a
+        - aac
+        - -y
+        - -f
+        - mp4
+        - {output: output}
+      output:
+        from: source
+        as: output
+        suffix: {param: quality, map: {high: '-high.mp4', standard: '-standard.mp4', compact: '-compact.mp4'}}
+    verify:
+      timeout_ms: 3000
+      probe:
+        program: ffprobe
+        argv: [-v, error, -protocol_whitelist, file, -f, mov, -select_streams, 'v:0', -count_packets, -show_entries, 'stream=codec_name,nb_read_packets', -of, json, {output: output}]
+        checks:
+          - {path: [streams, 0, codec_name], equals: h264}
+          - {path: [streams, 0, nb_read_packets], integer_gt: 0}
+bindings: []
+---

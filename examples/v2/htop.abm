@@ -1,0 +1,45 @@
+---
+version: 2
+revision: 1
+kind: application
+id: monitor
+interface: tui
+match: [htop]
+launch:
+  title: 系统监视器
+  argv: [htop]
+  requires: [htop]
+actions:
+  input.up:
+    label: 向上
+    when: {}
+    run: {type: call, executor: wayland@1, method: input.key, key: Up}
+  input.down:
+    label: 向下
+    when: {}
+    run: {type: call, executor: wayland@1, method: input.key, key: Down}
+  input.left:
+    label: 向左
+    when: {}
+    run: {type: call, executor: wayland@1, method: input.key, key: Left}
+  input.right:
+    label: 向右
+    when: {}
+    run: {type: call, executor: wayland@1, method: input.key, key: Right}
+  input.b:
+    label: 退出监视器
+    when: {}
+    run: {type: call, executor: wayland@1, method: input.key, key: F10}
+bindings:
+- trigger: {kind: press, key: UP}
+  action: input.up
+- trigger: {kind: press, key: DOWN}
+  action: input.down
+- trigger: {kind: press, key: LEFT}
+  action: input.left
+- trigger: {kind: press, key: RIGHT}
+  action: input.right
+- trigger: {kind: press, key: B}
+  action: input.b
+---
+htop 进程监视器。退出后重新识别当前应用。

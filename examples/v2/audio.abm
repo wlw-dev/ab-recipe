@@ -1,0 +1,23 @@
+---
+version: 2
+id: audio
+revision: 1
+kind: device
+summary: 当前选择的音频设备
+state:
+  volume: {provider: audio@1, field: volume, type: integer, min: 0, max: 100, agent: true}
+  connected: {provider: audio@1, field: connected, type: boolean}
+actions:
+  set_volume:
+    label: 设置音量
+    implements: audio.set_volume
+    when: {connected: true}
+    agent: true
+    composable: true
+    parameters:
+      volume: {label: 音量, type: integer, min: 0, max: 100}
+    run: {type: call, executor: audio@1, method: set_volume}
+    verify: {field: volume, equals: {param: volume}, timeout_ms: 500}
+bindings: []
+---
+设置所选设备的音量，单位为百分比。

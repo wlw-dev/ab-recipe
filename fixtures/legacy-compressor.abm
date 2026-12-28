@@ -1,0 +1,45 @@
+---
+version: 2
+id: compressor
+revision: 1
+kind: application
+interface: virtual
+launch: {title: 视频压缩器, requires: [ffmpeg, ffprobe]}
+summary: 选择本地视频并另存为 MP4
+actions:
+  high:
+    label: 高清
+    parameters:
+      source: {type: resource, resource: video, label: 源视频}
+    run:
+      type: sequence
+      steps:
+        - target: ffmpeg
+          revision: 2
+          action: compress
+          args: {source: {param: source}, quality: high}
+  standard:
+    label: 标准
+    parameters:
+      source: {type: resource, resource: video, label: 源视频}
+    run:
+      type: sequence
+      steps:
+        - target: ffmpeg
+          revision: 2
+          action: compress
+          args: {source: {param: source}, quality: standard}
+  compact:
+    label: 省空间
+    parameters:
+      source: {type: resource, resource: video, label: 源视频}
+    run:
+      type: sequence
+      steps:
+        - target: ffmpeg
+          revision: 2
+          action: compress
+          args: {source: {param: source}, quality: compact}
+bindings: []
+---
+输出保存在源视频旁。已有文件不会被覆盖。

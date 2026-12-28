@@ -1,12 +1,16 @@
-# AB Manuscript · 0.2 讨论稿
+# AB Manuscript · 0.3 草案
 
-应用描述文件使用 `.abm` 后缀。在 [AB DE](https://github.com/wlw-dev/ab-de) 中，启动器从 `~/.local/share/ab/manuscripts/` 加载可启动应用。[AB Core](https://github.com/wlw-dev/ab-core) 提供 Rust 目录与输入路由实现。
+面向软件、服务和设备的开放能力描述。人和助手共享状态、动作与结果条件。宿主决定实例、权限、交付和验证。参见 [规范](SPEC.md)、[结构定义](schema-v2.json) 与 [v2 示例](examples/v2)。
 
-这是一种面向 TUI、CLI 和 GUI 应用的开放描述格式。一个应用可以声明如何识别它、当前提供哪些动作以及怎样调用。手柄、按键提示、全局助手都从这些信息中选择各自需要的部分。格式独立于窗口管理器、终端、传输协议和模型厂商。
+- [压缩器](examples/v2/compressor.abm) 引用 [FFmpeg](examples/v2/ffmpeg.abm)，宿主从参数离线生成表单。另有 [cp 与 stat](examples/v2/copy.abm) 共用进程协议。
+- [Bash](examples/v2/bash.abm) 和 [Vim](examples/v2/vim.abm) 引用独立在线组件，[htop](examples/v2/htop.abm) 只用通用按键。
+- [音量设备](examples/v2/audio.abm) 演示带参数动作和同目标回读。
 
-这里有规范草案、五个示例、两个个人覆盖示例及只生成计划的 Python 参考实现。支持基础层、Fn 层、轮盘、按需读取和依赖计划。它不监听设备，不操作真实应用。格式仍可变更。
+Python 的 capability.Catalog 提供 bridge_plan、template 和 plan。运行端见 [AB Core](https://github.com/wlw-dev/ab-core) 与 [AB DE](https://github.com/wlw-dev/ab-de)。修改示例后在多仓库工作区运行 `python3 fixtures/build.py`，同步 Rust 的共享夹具。
 
-## 从 A 键开始
+## version 1 与个人覆盖
+
+### 从 A 键开始
 
 | 当前上下文 | 应用原始定义 | 加载个人覆盖后 |
 |---|---|---|

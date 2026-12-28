@@ -77,11 +77,14 @@ def parse(path):
     )
     head, sep, body = text[4:].partition("\n---\n")
     require(sep, "缺少结束标记")
-    data = yaml.load(head, Loader=Loader)
+    try:
+        data = yaml.load(head, Loader=Loader)
+    except yaml.YAMLError as e:
+        raise ValueError("YAML 无效") from e
     require(
         type(data) is dict
         and type(data.get("version")) is int
-        and data["version"] == 1,
+        and data["version"] in (1, 2),
         "版本不支持",
     )
     require(
@@ -94,6 +97,23 @@ def parse(path):
 class Manuscript:
     def __init__(self, base, overlay=None):
         data, self.manual = parse(base)
+        self.version = data["version"]
+        if self.version == 2:
+            import capability
+
+            require(not overlay, "v2 暂不继承旧覆盖")
+            try:
+                capability.validate(data)
+            except (KeyError, TypeError, AttributeError) as e:
+                raise ValueError("字段无效") from e
+            self.data = data
+            self.id = data["id"]
+            self.match = data.get("match", [])
+            self.launch = data.get("launch")
+            self.keys = {}
+            self.actions = data["actions"]
+            self._apply({"actions": {}, "bindings": data["bindings"]}, False)
+            return
         require(
             set(data) - {"launch"}
             == {"version", "kind", "match", "id", "actions", "bindings"}
@@ -133,6 +153,7 @@ class Manuscript:
             patch, note = parse(overlay)
             require(
                 set(patch) == {"version", "extends", "actions", "bindings"}
+                and patch["version"] == 1
                 and patch["extends"] == self.id
                 and not note,
                 "个人覆盖目标不匹配或含说明正文",
@@ -190,6 +211,43 @@ class Manuscript:
         labels = {
             n: {"when": a["when"], "label": a["label"]} for n, a in self.actions.items()
         }
+        if self.version == 2:
+            from capability import forms
+
+            return {
+                "form": forms(self.data),
+                "bridges": self.data.get("bridges", []),
+                "index": {
+                    "app": self.id,
+                    "match": self.match,
+                    "kind": self.data["kind"],
+                    "revision": self.data["revision"],
+                },
+                "launch": self.launch,
+                "input": {
+                    "bindings": self.keys,
+                    "actions": {n: labels[n] for n in set(self.keys.values())},
+                },
+                "agent": {
+                    "app": self.id,
+                    "manual": self.manual,
+                    "summary": self.data.get("summary"),
+                    "state": {
+                        n: {
+                            k: v for k, v in t.items() if k not in ("field", "provider")
+                        }
+                        for n, t in self.data["state"].items()
+                        if t.get("agent")
+                    },
+                    "actions": {
+                        n: {**labels[n], "parameters": a["parameters"]}
+                        for n, a in self.actions.items()
+                        if a.get("agent")
+                    },
+                },
+                "run": self.actions,
+                "state": self.data["state"],
+            }
         return {
             "index": {"app": self.id, "match": self.match},
             "launch": self.launch,
@@ -236,6 +294,24 @@ def available(actions, state):
 
 
 def context(agent, state):
+    if "state" in agent:
+        from ab_values import accepts
+
+        live = available(agent["actions"], state)
+        return {
+            "app": agent["app"],
+            "manual": agent["manual"],
+            "summary": agent["summary"],
+            "actions": {n: a["label"] for n, a in live.items()},
+            "parameters": {
+                n: a["parameters"] for n, a in live.items() if a["parameters"]
+            },
+            "state": {
+                k: state[k]
+                for k, t in agent["state"].items()
+                if accepts(t, state.get(k))
+            },
+        }
     # 只输出动作语义与必要模式，不复制筛选条件、键位和执行载荷。
     return {
         "app": agent["app"],
@@ -286,7 +362,7 @@ class Runtime:
             "packages": list(
                 dict.fromkeys(providers[cap] for cap in missing if cap in providers)
             ),
-            "argv": None if missing else spec["argv"],
+            "argv": None if missing else spec.get("argv"),
         }
 
 

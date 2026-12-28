@@ -1,0 +1,50 @@
+---
+version: 2
+revision: 1
+kind: application
+id: terminal
+interface: tui
+match: [bash]
+launch:
+  title: 终端
+  argv: [bash]
+  requires: [bash]
+bridges:
+  - {id: org.ab.readline, version: 1.0.0, protocol: ab.bridge@1, capabilities: [terminal.exec, input.text]}
+actions:
+  dictate: {label: 在光标处插入文字, implements: text.insert, run: {type: call, executor: ab.bridge@1, method: input.text}}
+  input.up:
+    label: 向上
+    when: {}
+    run: {type: call, executor: wayland@1, method: input.key, key: Up}
+  input.down:
+    label: 向下
+    when: {}
+    run: {type: call, executor: wayland@1, method: input.key, key: Down}
+  input.left:
+    label: 向左
+    when: {}
+    run: {type: call, executor: wayland@1, method: input.key, key: Left}
+  input.right:
+    label: 向右
+    when: {}
+    run: {type: call, executor: wayland@1, method: input.key, key: Right}
+  editor:
+    label: 空输入行打开 Vim
+    run: {type: call, executor: ab.bridge@1, method: terminal.exec, program: vim}
+  monitor:
+    label: 空输入行打开 htop
+    run: {type: call, executor: ab.bridge@1, method: terminal.exec, program: htop}
+bindings:
+- {trigger: {kind: press, key: X}, action: editor}
+- {trigger: {kind: press, key: Y}, action: monitor}
+- trigger: {kind: press, key: UP}
+  action: input.up
+- trigger: {kind: press, key: DOWN}
+  action: input.down
+- trigger: {kind: press, key: LEFT}
+  action: input.left
+- trigger: {kind: press, key: RIGHT}
+  action: input.right
+---
+当前是 Bash。不要猜测提示符状态或覆盖已有命令。

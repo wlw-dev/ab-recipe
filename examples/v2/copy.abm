@@ -1,0 +1,31 @@
+---
+version: 2
+id: copy
+revision: 1
+kind: application
+interface: virtual
+launch: {title: 制作副本, requires: [cp, stat]}
+summary: 复制非空文件到同一目录
+actions:
+  duplicate:
+    label: 创建副本
+    parameters:
+      original: {type: resource, resource: file, label: 原文件}
+      variant: {type: enum, values: [copy, backup], default: copy}
+    returns:
+      duplicate: {type: resource, resource: file}
+    run:
+      type: call
+      executor: process.argv@1
+      method: run
+      program: cp
+      argv: ['--', {input: original}, {output: duplicate}]
+      output: {from: original, as: duplicate, suffix: {param: variant, map: {copy: '.copy', backup: '.bak'}}}
+    verify:
+      timeout_ms: 1000
+      probe:
+        program: stat
+        argv: [-Lc, '{"bytes":%s}', '--', {output: duplicate}]
+        checks: [{path: [bytes], integer_gt: 0}]
+bindings: []
+---

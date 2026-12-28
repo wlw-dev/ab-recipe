@@ -1,0 +1,252 @@
+[
+ [
+  "audio",
+  "min: 0",
+  "min: 101"
+ ],
+ [
+  "audio",
+  "type: integer",
+  "type: float"
+ ],
+ [
+  "audio",
+  "connected: true",
+  "connected: 1"
+ ],
+ [
+  "audio",
+  "connected: true",
+  "unknown: false"
+ ],
+ [
+  "audio",
+  "agent: true",
+  "agent: 1"
+ ],
+ [
+  "audio",
+  "audio@1",
+  "audio"
+ ],
+ [
+  "audio",
+  "provider: audio@1",
+  "provider: audio@1, command: whoami"
+ ],
+ [
+  "audio",
+  "timeout_ms: 500",
+  "timeout_ms: 0"
+ ],
+ [
+  "audio",
+  "id: audio",
+  "id: audio\nid: also"
+ ],
+ [
+  "audio",
+  "revision: 1",
+  "revision: 1\naddress: local"
+ ],
+ [
+  "audio",
+  "param: volume",
+  "param: missing"
+ ],
+ [
+  "audio",
+  "kind: device",
+  "kind: service\nlaunch: {title: 非法, requires: []}"
+ ],
+ [
+  "vim",
+  "key: A",
+  "key: RT"
+ ],
+ [
+  "vim",
+  "key: A",
+  "key: B"
+ ],
+ [
+  "vim",
+  "agent: true",
+  "agent: true, agent: false"
+ ],
+ [
+  "compressor",
+  "interface: virtual",
+  "interface: virtual\nmatch: [bash]"
+ ],
+ [
+  "compressor",
+  "title: 视频压缩器",
+  "title: 视频压缩器, argv: [ffmpeg]"
+ ],
+ [
+  "compressor",
+  "target: ffmpeg",
+  "target: missing"
+ ],
+ [
+  "compressor",
+  "action: compress",
+  "action: missing"
+ ],
+ [
+  "compressor",
+  "param: source",
+  "step: 1, field: output"
+ ],
+ [
+  "compressor",
+  "target: ffmpeg\n          revision: 2",
+  "target: ffmpeg\n          revision: 3"
+ ],
+ [
+  "ffmpeg",
+  "composable: true",
+  "composable: false"
+ ],
+ [
+  "ffmpeg",
+  "resource: video",
+  "resource: photo"
+ ],
+ [
+  "ffmpeg",
+  "method: run",
+  "method: run\n      shell: true"
+ ],
+ [
+  "compressor",
+  "default: standard",
+  "default: 标准"
+ ],
+ [
+  "compressor",
+  "id: high",
+  "id: compact"
+ ],
+ [
+  "compressor",
+  "id: high, label: 高清",
+  "id: high"
+ ],
+ [
+  "compressor",
+  "primary: compress",
+  "primary: missing"
+ ],
+ [
+  "compressor",
+  "required: true",
+  "required: false"
+ ],
+ [
+  "compressor",
+  "parameter: quality",
+  "parameter: source"
+ ],
+ [
+  "compressor",
+  "parameter: quality",
+  "parameter: missing"
+ ],
+ [
+  "compressor",
+  "presentation: segmented",
+  "presentation: slider"
+ ],
+ [
+  "compressor",
+  "presentation: media_picker",
+  "presentation: segmented"
+ ],
+ [
+  "compressor",
+  "type: form",
+  "type: form\n  style: red"
+ ],
+ [
+  "compressor",
+  "quality: {param: quality}",
+  "quality: ultra"
+ ],
+ [
+  "compressor",
+  "output: {type: resource, resource: video}",
+  "output: {type: boolean}"
+ ],
+ [
+  "ffmpeg",
+  "agent: true",
+  "agent: false"
+ ],
+ [
+  "ffmpeg",
+  "high: '20'",
+  "other: '20'"
+ ],
+ [
+  "ffmpeg",
+  "high: '20'",
+  "high: '-y'"
+ ],
+ [
+  "ffmpeg",
+  "{input: source}",
+  "{param: source}"
+ ],
+ [
+  "ffmpeg",
+  "program: ffmpeg",
+  "program: /bin/sh"
+ ],
+ [
+  "ffmpeg",
+  "'-compact.mp4'",
+  "'../../escape'"
+ ],
+ [
+  "ffmpeg",
+  "integer_gt: 0",
+  "integer_gt: '0'"
+ ],
+ [
+  "ffmpeg",
+  "output: output",
+  "output: missing"
+ ],
+ [
+  "ffmpeg",
+  "timeout_ms: 3000",
+  "timeout_ms: 30001"
+ ],
+ [
+  "vim",
+  "1.0.0",
+  "^1"
+ ],
+ [
+  "vim",
+  "ab.bridge@1",
+  "ab.bridge@2"
+ ],
+ [
+  "vim",
+  "state.get,",
+  "state.get, state.get,"
+ ],
+ [
+  "vim",
+  "org.ab.vim",
+  "../foo"
+ ],
+ [
+  "vim",
+  "key: i}",
+  "key: \"-i\"}"
+ ]
+]

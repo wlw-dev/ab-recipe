@@ -1,0 +1,43 @@
+---
+version: 2
+id: vim
+kind: application
+revision: 2
+interface: tui
+match: [vim, vim.basic]
+launch: {title: Vim, argv: [vim], requires: [vim]}
+summary: Vim 编辑器
+bridges:
+  - {id: org.ab.vim, version: 1.0.0, protocol: ab.bridge@1, capabilities: [state.get, input.key, input.text, app.close]}
+state:
+  modified: {provider: ab.bridge@1, field: modified, type: boolean}
+  mode: {provider: ab.bridge@1, field: mode, type: enum, values: [normal, insert], agent: true}
+actions:
+  dictate: {label: 插入文字, implements: text.insert, when: {mode: insert}, run: {type: call, executor: ab.bridge@1, method: input.text}}
+  insert:
+    label: 进入插入模式
+    when: {mode: normal}
+    agent: true
+    run: {type: call, executor: ab.bridge@1, method: input.key, key: i}
+    verify: {field: mode, equals: insert, timeout_ms: 150}
+  normal:
+    label: 返回普通模式
+    when: {mode: insert}
+    agent: true
+    run: {type: call, executor: ab.bridge@1, method: input.key, key: Escape}
+    verify: {field: mode, equals: normal, timeout_ms: 150}
+  left: {label: 左移, when: {mode: normal}, run: {type: call, executor: ab.bridge@1, method: input.key, key: h}}
+  right: {label: 右移, when: {mode: normal}, run: {type: call, executor: ab.bridge@1, method: input.key, key: l}}
+  up: {label: 上移, when: {mode: normal}, run: {type: call, executor: ab.bridge@1, method: input.key, key: k}}
+  down: {label: 下移, when: {mode: normal}, run: {type: call, executor: ab.bridge@1, method: input.key, key: j}}
+  quit: {label: 关闭未修改的窗口, when: {mode: normal, modified: false}, run: {type: call, executor: ab.bridge@1, method: app.close}}
+bindings:
+  - {trigger: {kind: press, key: LEFT}, action: left}
+  - {trigger: {kind: press, key: DOWN}, action: down}
+  - {trigger: {kind: press, key: UP}, action: up}
+  - {trigger: {kind: press, key: RIGHT}, action: right}
+  - {trigger: {kind: press, key: A}, action: insert}
+  - {trigger: {kind: press, key: B}, action: normal}
+  - {trigger: {kind: press, key: B, layer: fn}, action: quit}
+---
+Vim 编辑器。先确认编辑模式，保护未保存的文字。
