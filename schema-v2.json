@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AB Manuscript 0.3 · v2",
+  "title": "AB Recipe 0.3 · v2",
   "$defs": {
     "id": {
       "type": "string",

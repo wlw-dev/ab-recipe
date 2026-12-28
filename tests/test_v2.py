@@ -2,16 +2,16 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from ab_manuscript import Manuscript, Runtime
+from ab_recipe import Recipe, Runtime
 from capability import Catalog, forms
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = {p.stem: p for p in (ROOT / "examples/v2").glob("*.abm")}
+SOURCES = {p.stem: p for p in (ROOT / "examples/v2").glob("*.abr")}
 
 
 class V2(unittest.TestCase):
     def test_shared(self):
-        files = [Manuscript(path) for path in SOURCES.values()]
+        files = [Recipe(path) for path in SOURCES.values()]
         catalog = Catalog(files)
         self.assertEqual(set(catalog.bridge_plan()), {"org.ab.readline", "org.ab.vim"})
         handle = {"resource": "video", "handle": "h1"}
@@ -22,21 +22,21 @@ class V2(unittest.TestCase):
             plan, args = catalog.plan("compressor", "compress", params, {}, True)
             self.assertEqual(args["quality"], preset or "standard")
             self.assertEqual(plan["children"][0]["id"], "ffmpeg")
-        legacy = Manuscript(ROOT / "fixtures/legacy-compressor.abm")
+        legacy = Recipe(ROOT / "fixtures/legacy-compressor.abr")
         self.assertEqual(len(forms(legacy.data)), 3)
         with tempfile.TemporaryDirectory() as tmp:
-            plain = Path(tmp) / "plain.abm"
+            plain = Path(tmp) / "plain.abr"
             text = SOURCES["compressor"].read_text()
             plain.write_text(
                 text.split("\nui:")[0] + "\nbindings:" + text.split("\nbindings:")[1]
             )
-            app = Manuscript(plain)
-            other = Catalog([app, Manuscript(SOURCES["ffmpeg"])])
+            app = Recipe(plain)
+            other = Catalog([app, Recipe(SOURCES["ffmpeg"])])
             self.assertEqual(other.template("compressor", "compress"), plan)
             self.assertEqual(app.context({}), catalog.index["compressor"].context({}))
             self.assertNotIn("segmented", json.dumps(app.context({})))
         with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "x.abm"
+            p = Path(tmp) / "x.abr"
             for name, old, new in json.loads(
                 (ROOT / "fixtures/cases.json").read_text()
             ):
@@ -47,7 +47,7 @@ class V2(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         Catalog(
                             [
-                                Manuscript(p if k == name else v)
+                                Recipe(p if k == name else v)
                                 for k, v in SOURCES.items()
                             ]
                         )
@@ -55,7 +55,7 @@ class V2(unittest.TestCase):
                 Catalog(files + files)
 
     def test_scope(self):
-        audio = Manuscript(SOURCES["audio"])
+        audio = Recipe(SOURCES["audio"])
         c = Catalog([audio])
         state = dict(connected=True, volume=0)
         with tempfile.TemporaryDirectory() as tmp:
@@ -83,7 +83,7 @@ class V2(unittest.TestCase):
 
     def test_cycles_and_missing_dependencies(self):
         with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "loop.abm"
+            p = Path(tmp) / "loop.abr"
 
             def loop(name, target):
                 p.write_text(f"""---
@@ -102,13 +102,13 @@ actions:
         - {{target: {target}, revision: 1, action: loop, args: {{}}}}
 ---
 """)
-                return Manuscript(p)
+                return Recipe(p)
 
             with self.assertRaises(ValueError):
                 Catalog([loop("direct", "direct")])
             with self.assertRaises(ValueError):
                 Catalog([loop("first", "second"), loop("second", "first")])
-            app = Manuscript(SOURCES["compressor"])
+            app = Recipe(SOURCES["compressor"])
             cache = Path(tmp) / "cache"
             app.build(cache)
             runtime = Runtime(cache)

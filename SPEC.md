@@ -1,10 +1,10 @@
-# AB Manuscript 0.3 草案
+# AB Recipe 0.3 草案
 
 0.3 是规范版本。`version: 2` 选择文件语法。`revision` 是单份定义的正整数修订，组合按精确修订引用。接口版本独立，例如 `ab.bridge@1`。本规范同时服务人和助手，宿主可只实现部分协议。识别到声明不代表设备或权限可用。
 
 ## 从文件到实例
 
-`.abm` 是最多 64 KiB 的 UTF-8 文件，独占行的 `---` 包围 YAML 头，后面可写 Markdown 手册。只用 JSON 兼容值，禁止重复键、标签、锚点、别名和求值。标识长 1 至 128 个 ASCII 字符，首字符为字母、数字或下划线，其余可含点和连字符。按 [结构定义](schema-v2.json) 和语义规则共同校验。跨文件类型、依赖与权限无法只靠 JSON Schema 判断。
+`.abr` 是最多 64 KiB 的 UTF-8 文件，独占行的 `---` 包围 YAML 头，后面可写 Markdown 手册。只用 JSON 兼容值，禁止重复键、标签、锚点、别名和求值。标识长 1 至 128 个 ASCII 字符，首字符为字母、数字或下划线，其余可含点和连字符。按 [结构定义](schema-v2.json) 和语义规则共同校验。跨文件类型、依赖与权限无法只靠 JSON Schema 判断。
 
 | 字段 | 约束 |
 |---|---|
@@ -20,7 +20,7 @@
 
 ## 状态与参数
 
-[音量设备](examples/v2/audio.abm)展示参数和回读。`boolean`、有符号 64 位 `integer`、`string`、`enum` 不隐式转换。整数 min、max 含端点。枚举 values 可混用字符串和 `{id, label}`，传递稳定值，拒绝重复。参数无 default 即必填，显式 required 须与此一致。默认值和实参经过同一检查，拒绝未知参数。参数和返回值还允许 resource，声明资源种类。句柄形状为 `{resource, handle}`，须由宿主针对本次请求授予，禁止默认句柄和任意路径。
+[音量设备](examples/v2/audio.abr)展示参数和回读。`boolean`、有符号 64 位 `integer`、`string`、`enum` 不隐式转换。整数 min、max 含端点。枚举 values 可混用字符串和 `{id, label}`，传递稳定值，拒绝重复。参数无 default 即必填，显式 required 须与此一致。默认值和实参经过同一检查，拒绝未知参数。参数和返回值还允许 resource，声明资源种类。句柄形状为 `{resource, handle}`，须由宿主针对本次请求授予，禁止默认句柄和任意路径。
 
 每个状态声明 provider、field、类型和可选 agent。按目标和协议批量读取需要的字段。响应至少包含实际目标、采样时间、修订、值和缺失原因。未知、过期、断开、错误都不能当作 false、0 或前一实例的值。缓存键包含设备、会话、实例代次、定义及修订、协议及版本、字段集合。焦点变化、重连、进程替换或修订变化使关联快照失效。禁止常驻全量轮询。事件可用于失效和关联验证，不能自行授权或发起模型请求。
 
@@ -36,15 +36,15 @@
 
 ## 受控进程 process.argv@1
 
-[转码服务](examples/v2/ffmpeg.abm)与[文件副本](examples/v2/copy.abm)使用同一种 method run。宿主须独立批准整个计划及其调用链。program 是受信系统程序标识。argv 每项产生一个参数，最多 128 项。允许固定字符串、单个 `{input: 参数}`、单个 `{output: 返回名}` 和封闭枚举查表 `{param: 名称, map: 映射}`。映射必须完整，动态值不得引入选项。禁止自由文本拼接命令。output 的 from、as 和 suffix 指定原文件、资源返回槽与固定或查表后缀，后缀限定安全字符。
+[转码服务](examples/v2/ffmpeg.abr)与[文件副本](examples/v2/copy.abr)使用同一种 method run。宿主须独立批准整个计划及其调用链。program 是受信系统程序标识。argv 每项产生一个参数，最多 128 项。允许固定字符串、单个 `{input: 参数}`、单个 `{output: 返回名}` 和封闭枚举查表 `{param: 名称, map: 映射}`。映射必须完整，动态值不得引入选项。禁止自由文本拼接命令。output 的 from、as 和 suffix 指定原文件、资源返回槽与固定或查表后缀，后缀限定安全字符。
 
 执行器锁定普通输入文件身份，使用同目录私有暂存输出。verify.probe 指定独立 program、仅引用暂存输出的 argv 和有限 checks。逐段 JSON path 区分数组下标与字段名，全部断言必须通过。equals 严格同型。integer_gt 接受整数或规范十进制整数字符串，拒绝布尔、小数、溢出和部分转换。验证计时从探针开始，同时受整体预算约束。成功后以原子、禁止覆盖方式发布，发放新句柄，其余路径清理暂存。探针证明声明的业务条件，不能证明程序安全。argv 本身不隔离文件、网络或权限。没有可信计划或充分隔离就拒绝。
 
-[视频压缩器](examples/v2/compressor.abm)只声明一次 compress。quality 取 high、standard、compact，默认 standard。服务定义 CRF 20、25、31 和所有编码选项，输出同目录的 `<stem>-<quality>.mp4`。探针必须读到首视频流为 h264 且有正数包。任何改变都需重新批准相应描述。
+[视频压缩器](examples/v2/compressor.abr)只声明一次 compress。quality 取 high、standard、compact，默认 standard。服务定义 CRF 20、25、31 和所有编码选项，输出同目录的 `<stem>-<quality>.mp4`。探针必须读到首视频流为 h264 且有正数包。任何改变都需重新批准相应描述。
 
 ## AB Bridge 1 与在线安装
 
-[终端](examples/v2/bash.abm)和[编辑器](examples/v2/vim.abm)使用 bridges 数组。每个依赖包含 id、精确三段十进制 version、protocol 和 capabilities。每段为 0 至 65535，禁止前导零。每文件最多 8 项，能力列表 1 至 32 项。相同 ID 只解析一个版本，多方共享，冲突拒绝。底层命令依赖与组合目标修订单独处理。[系统监视器](examples/v2/htop.abm)只需受限目标按键。
+[终端](examples/v2/bash.abr)和[编辑器](examples/v2/vim.abr)使用 bridges 数组。每个依赖包含 id、精确三段十进制 version、protocol 和 capabilities。每段为 0 至 65535，禁止前导零。每文件最多 8 项，能力列表 1 至 32 项。相同 ID 只解析一个版本，多方共享，冲突拒绝。底层命令依赖与组合目标修订单独处理。[系统监视器](examples/v2/htop.abr)只需受限目标按键。
 
 由宿主从预置信任源或一次确认的独立公钥解析已签名索引，检查有效期、版本、协议、能力和制品摘要。先展示来源、实际代码、权限、参数与变更，再激活受管配置。禁止描述添加信任根、路径、任意安装钩子或隐式提权。组件在应用用户权限下运行。精确版本已核验时直接复用。安装器记录引用关系，原子切换，保留可回滚代次。普通扫描、预览和启动都不能下载。当前范围不含离线整包。
 
@@ -60,4 +60,4 @@ L2 可选 `ui.type: form`，primary 指定既有动作。fields 中 parameter �
 
 ## 迁移
 
-[旧版规则](SPEC-v1.md)保留 version 1 的 tui、cli、gui、launch、个人覆盖、条件和执行声明。Python 保留旧覆盖，Rust 仅支持基础定义。迁移时增加 revision，kind 改为 application，原 kind 移到 interface。显式声明状态、协议和验证，重新审查 agent 和组合权限。v2 不直接合并 v1 覆盖。旧任意应用专用动作名不会自动获得执行器。使用新版桥接示例替换旧绑定。旧多动作表单见[兼容夹具](fixtures/legacy-compressor.abm)。
+[旧版规则](SPEC-v1.md)保留 version 1 的 tui、cli、gui、launch、个人覆盖、条件和执行声明。Python 保留旧覆盖，Rust 仅支持基础定义。迁移时增加 revision，kind 改为 application，原 kind 移到 interface。显式声明状态、协议和验证，重新审查 agent 和组合权限。v2 不直接合并 v1 覆盖。旧任意应用专用动作名不会自动获得执行器。使用新版桥接示例替换旧绑定。旧多动作表单见[兼容夹具](fixtures/legacy-compressor.abr)。

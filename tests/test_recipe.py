@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from ab_manuscript import Manuscript
+from ab_recipe import Recipe
 
 ROOT = Path(__file__).resolve().parents[1]
 READY = {"mode": "normal", "filetype": "python", "saved": True, "named": True}
@@ -10,13 +10,20 @@ PROMPT = {"mode": "prompt", "line_empty": True}
 
 
 def load(name):
-    layer = ROOT / f"user/{name}.abm"
-    return Manuscript(ROOT / f"examples/{name}.abm", layer if layer.exists() else None)
+    layer = ROOT / f"user/{name}.abr"
+    return Recipe(ROOT / f"examples/{name}.abr", layer if layer.exists() else None)
 
 
-class TestManuscript(unittest.TestCase):
+class TestRecipe(unittest.TestCase):
+    def test_reject_old_suffix(self):
+        with TemporaryDirectory() as directory:
+            old = Path(directory) / "vim.abm"
+            old.write_bytes((ROOT / "examples/vim.abr").read_bytes())
+            with self.assertRaisesRegex(ValueError, "abr"):
+                Recipe(old)
+
     def test_layers(self):
-        base = Manuscript(ROOT / "examples/vim.abm")
+        base = Recipe(ROOT / "examples/vim.abr")
         self.assertEqual(base.activate(READY)[0]["A"], "insert")
         vim = load("vim")
         self.assertEqual(vim.activate(READY)[0]["A"], "user.python")
@@ -60,7 +67,7 @@ class TestManuscript(unittest.TestCase):
         )
 
     def test_invalid(self):
-        source = (ROOT / "user/bash.abm").read_text()
+        source = (ROOT / "user/bash.abr").read_text()
         cases = [
             source.replace("key: A", f"key: {key}")
             for key in ("LB", "RB", "LT", "RT", "START", "SELECT")
@@ -75,12 +82,12 @@ class TestManuscript(unittest.TestCase):
             ]
         )
         with TemporaryDirectory() as tmp:
-            path = Path(tmp) / "layer.abm"
+            path = Path(tmp) / "layer.abr"
             for case in cases:
                 with self.subTest(case=case):
                     path.write_text(case)
                     with self.assertRaises(ValueError):
-                        Manuscript(ROOT / "examples/bash.abm", path)
+                        Recipe(ROOT / "examples/bash.abr", path)
 
 
 if __name__ == "__main__":

@@ -1,10 +1,12 @@
-# AB Manuscript · 0.3 草案
+# AB Recipe · 0.3 草案
+
+文件扩展名统一为 `.abr`。旧后缀不再加载。文件内的 `version` 标识描述格式版本。
 
 面向软件、服务和设备的开放能力描述。人和助手共享状态、动作与结果条件。宿主决定实例、权限、交付和验证。参见 [规范](SPEC.md)、[结构定义](schema-v2.json) 与 [v2 示例](examples/v2)。
 
-- [压缩器](examples/v2/compressor.abm) 引用 [FFmpeg](examples/v2/ffmpeg.abm)，宿主从参数离线生成表单。另有 [cp 与 stat](examples/v2/copy.abm) 共用进程协议。
-- [Bash](examples/v2/bash.abm) 和 [Vim](examples/v2/vim.abm) 引用独立在线组件，[htop](examples/v2/htop.abm) 只用通用按键。
-- [音量设备](examples/v2/audio.abm) 演示带参数动作和同目标回读。
+- [压缩器](examples/v2/compressor.abr) 引用 [FFmpeg](examples/v2/ffmpeg.abr)，宿主从参数离线生成表单。另有 [cp 与 stat](examples/v2/copy.abr) 共用进程协议。
+- [Bash](examples/v2/bash.abr) 和 [Vim](examples/v2/vim.abr) 引用独立在线组件，[htop](examples/v2/htop.abr) 只用通用按键。
+- [音量设备](examples/v2/audio.abr) 演示带参数动作和同目标回读。
 
 Python 的 capability.Catalog 提供 bridge_plan、template 和 plan。运行端见 [AB Core](https://github.com/wlw-dev/ab-core) 与 [AB DE](https://github.com/wlw-dev/ab-de)。修改示例后在多仓库工作区运行 `python3 fixtures/build.py`，同步 Rust 的共享夹具。
 
@@ -24,13 +26,13 @@ Python 的 capability.Catalog 提供 bridge_plan、template 和 plan。运行端
 
 ```sh
 python3 -m pip install -r requirements.txt
-python3 ab_manuscript.py examples/bash.abm --overlay user/bash.abm --state '{"mode":"prompt","line_empty":true}'
-python3 ab_manuscript.py examples/vim.abm --overlay user/vim.abm --state '{"mode":"normal","named":true,"filetype":"python","saved":true}'
+python3 ab_recipe.py examples/bash.abr --overlay user/bash.abr --state '{"mode":"prompt","line_empty":true}'
+python3 ab_recipe.py examples/vim.abr --overlay user/vim.abr --state '{"mode":"normal","named":true,"filetype":"python","saved":true}'
 python3 -m unittest discover -s tests -v
 python3 bench.py
 ```
 
-[规范草案](SPEC.md) · [Bash 覆盖](user/bash.abm) · [Vim 覆盖](user/vim.abm) · [MIT](LICENSE)
+[规范草案](SPEC.md) · [Bash 覆盖](user/bash.abr) · [Vim 覆盖](user/vim.abr) · [MIT](LICENSE)
 
 
 ## 运行期分区
@@ -40,16 +42,16 @@ python3 bench.py
 ```python
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from ab_manuscript import Manuscript, Runtime
+from ab_recipe import Recipe, Runtime
 
 with TemporaryDirectory() as tmp:
     vim = Path(tmp) / "vim"
-    Manuscript("examples/vim.abm", "user/vim.abm").build(vim)
+    Recipe("examples/vim.abr", "user/vim.abr").build(vim)
     app = Runtime(vim)
     print(app.context({"mode":"normal", "named":True}))
     assert set(app.loaded) == {"agent"}
     top = Path(tmp) / "top"
-    Manuscript("examples/top.abm").build(top)
+    Recipe("examples/top.abr").build(top)
     print(Runtime(top).installation(set(), {"top":"procps"}))
 ```
 

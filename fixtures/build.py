@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-sources = {p.stem: p.read_text() for p in sorted((root / "examples/v2").glob("*.abm"))}
-sources["legacy"] = (root / "examples/top.abm").read_text()
+sources = {p.stem: p.read_text() for p in sorted((root / "examples/v2").glob("*.abr"))}
+sources["legacy"] = (root / "examples/top.abr").read_text()
 out = {
     "sources": sources,
-    "old": (root / "fixtures/legacy-compressor.abm").read_text(),
+    "old": (root / "fixtures/legacy-compressor.abr").read_text(),
     "invalid": json.loads((root / "fixtures/cases.json").read_text()),
 }
 (root.parent / "ab-core/tests/cases.json").write_text(

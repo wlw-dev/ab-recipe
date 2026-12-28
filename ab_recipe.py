@@ -1,4 +1,4 @@
-"""AB Manuscript 草案的只读参考实现。仅生成动作计划，不向应用发送输入。"""
+"""AB Recipe 草案的只读参考实现。仅生成动作计划，不向应用发送输入。"""
 
 import json
 from pathlib import Path
@@ -69,6 +69,7 @@ def parse(path):
                 raise ValueError("字段名须为不重复的字符串")
             return mapping
 
+    require(Path(path).suffix == ".abr", "仅支持 .abr 文件")
     with Path(path).open(encoding="utf8") as f:
         text = f.read(65537)
     require(
@@ -94,7 +95,7 @@ def parse(path):
     return data, body.strip()
 
 
-class Manuscript:
+class Recipe:
     def __init__(self, base, overlay=None):
         data, self.manual = parse(base)
         self.version = data["version"]
@@ -375,7 +376,7 @@ if __name__ == "__main__":
     p.add_argument("--state", type=json.loads, default={})
     p.add_argument("--build", type=Path, help="在新目录生成分区缓存")
     args = p.parse_args()
-    app = Manuscript(args.base, args.overlay)
+    app = Recipe(args.base, args.overlay)
     if args.build:
         app.build(args.build)
         raise SystemExit(0)

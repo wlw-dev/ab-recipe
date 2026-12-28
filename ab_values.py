@@ -1,4 +1,4 @@
-"""AB Manuscript v2 的纯值约束。资源授权由宿主另行核验。"""
+"""AB Recipe v2 的纯值约束。资源授权由宿主另行核验。"""
 
 import re
 

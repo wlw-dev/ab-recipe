@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from ab_manuscript import Manuscript, Runtime
+from ab_recipe import Recipe, Runtime
 
 ROOT = Path(__file__).resolve().parents[1]
 READY = {"mode": "normal", "saved": True, "filetype": "python", "named": True}
@@ -13,8 +13,8 @@ class TestRuntime(unittest.TestCase):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.cache = Path(tmp.name) / "vim"
-        self.manuscript = Manuscript(ROOT / "examples/vim.abm", ROOT / "user/vim.abm")
-        self.manuscript.build(self.cache)
+        self.recipe = Recipe(ROOT / "examples/vim.abr", ROOT / "user/vim.abr")
+        self.recipe.build(self.cache)
 
     def test_agent_only(self):
         for section in self.cache.glob("*.json"):
@@ -22,7 +22,7 @@ class TestRuntime(unittest.TestCase):
                 section.unlink()
         runtime = Runtime(self.cache)
         ctx = runtime.context(READY)
-        self.assertEqual(ctx, self.manuscript.context(READY))
+        self.assertEqual(ctx, self.recipe.context(READY))
         self.assertEqual(ctx["actions"], {"save": "保存"})
         self.assertEqual(ctx["state"], {"mode": "normal"})
         self.assertEqual(set(runtime.loaded), {"agent"})
@@ -45,7 +45,7 @@ class TestRuntime(unittest.TestCase):
 
     def test_dependencies(self):
         top = self.cache.parent / "top"
-        Manuscript(ROOT / "examples/top.abm").build(top)
+        Recipe(ROOT / "examples/top.abr").build(top)
         runtime = Runtime(top)
         self.assertEqual(runtime.installation(set(), {})["unresolved"], ["top"])
         plan = runtime.installation(set(), {"top": "procps"})
@@ -55,14 +55,14 @@ class TestRuntime(unittest.TestCase):
         self.assertEqual(set(runtime.loaded), {"launch"})
 
     def test_reserved(self):
-        source = (ROOT / "examples/vim.abm").read_text()
+        source = (ROOT / "examples/vim.abr").read_text()
         for change in [
             "key: RT",
             "key: START",
             "layer: base, key: A",
             "key: A, key: B",
         ]:
-            path = self.cache.parent / "bad.abm"
+            path = self.cache.parent / "bad.abr"
             path.write_text(source.replace("key: A", change, 1))
             with self.assertRaises(ValueError):
-                Manuscript(path)
+                Recipe(path)
