@@ -43,7 +43,7 @@ bindings:
   - {trigger: {kind: radial, slot: N}, action: save}
 ```
 
-层的物理入口由宿主决定。在 AB WM 中，LT 按住切入 fn，RT 进入助手，先 LT 后 RT 直接听写，LB / RB 始终切换应用。Start、Select 空置。触屏可以直接选择动作。其他组合、连击和长按留待扩展，不引入单按等待。当前解析器拒绝未知触发器。
+层的物理入口由宿主决定。在 AB DE 中，Menu 打开或关闭启动器，LT 按住切入 fn，RT 进入助手，先 LT 后 RT 直接听写，LB / RB 始终切换应用。Start、Select 空置。触屏可以直接选择动作。其他组合、连击和长按留待扩展，不引入单按等待。当前解析器拒绝未知触发器。
 
 when 是等值条件的交集，要求类型一致。未知条件视为不满足。mode 来自宿主或应用适配器，不能仅凭窗口标题推断。Bash 要求新的空命令行。Vim 的 saved 意味着磁盘上已有文件且缓冲区没有未保存的修改。
 
@@ -93,6 +93,8 @@ when 是等值条件的交集，要求类型一致。未知条件视为不满足
 ```yaml
 launch: {title: 系统监视器, requires: [top], argv: [top]}
 ```
+
+启动器仅从指定的应用目录读取含 launch 的基础 .profile 文件。独立维护的用户覆盖、辅助能力、隐藏文件和桌面快捷方式不单独列出。Menu 是全局键，A、B 必须由当前聚焦应用或启动器自己绑定。
 
 完整示例见 [top.profile](examples/top.profile)。检查当前目标环境能否提供 top。如果缺少，宿主查询可信软件源给出解析结果。例如 [Debian 13 ARM64 的 procps 文件清单](https://packages.debian.org/trixie/arm64/procps/filelist) 包含 /usr/bin/top。来源未知、缺少权限或存在歧义时不自动执行。显示将安装的包、来源和权限，在授权范围内交给包管理器安装，随后再次检查。所有依赖满足后才返回启动参数。TUI 交给终端容器。不要让外来 Profile 提供任意提权安装脚本。
 
