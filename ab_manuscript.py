@@ -1,4 +1,4 @@
-"""AB Profile 草案的只读参考实现。仅生成动作计划，不向应用发送输入。"""
+"""AB Manuscript 草案的只读参考实现。仅生成动作计划，不向应用发送输入。"""
 
 import json
 from pathlib import Path
@@ -91,7 +91,7 @@ def parse(path):
     return data, body.strip()
 
 
-class Profile:
+class Manuscript:
     def __init__(self, base, overlay=None):
         data, self.manual = parse(base)
         require(
@@ -299,7 +299,7 @@ if __name__ == "__main__":
     p.add_argument("--state", type=json.loads, default={})
     p.add_argument("--build", type=Path, help="在新目录生成分区缓存")
     args = p.parse_args()
-    app = Profile(args.base, args.overlay)
+    app = Manuscript(args.base, args.overlay)
     if args.build:
         app.build(args.build)
         raise SystemExit(0)

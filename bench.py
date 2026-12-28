@@ -5,13 +5,13 @@ from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
 from timeit import repeat
-from ab_profile import Profile, Runtime
+from ab_manuscript import Manuscript, Runtime
 
 root = Path(__file__).resolve().parent
 
 
 def load():
-    return Profile(root / "examples/vim.profile", root / "user/vim.profile")
+    return Manuscript(root / "examples/vim.abm", root / "user/vim.abm")
 
 
 with TemporaryDirectory() as tmp:

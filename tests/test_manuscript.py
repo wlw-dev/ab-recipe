@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from ab_profile import Profile
+from ab_manuscript import Manuscript
 
 ROOT = Path(__file__).resolve().parents[1]
 READY = {"mode": "normal", "filetype": "python", "saved": True, "named": True}
@@ -10,13 +10,13 @@ PROMPT = {"mode": "prompt", "line_empty": True}
 
 
 def load(name):
-    layer = ROOT / f"user/{name}.profile"
-    return Profile(ROOT / f"examples/{name}.profile", layer if layer.exists() else None)
+    layer = ROOT / f"user/{name}.abm"
+    return Manuscript(ROOT / f"examples/{name}.abm", layer if layer.exists() else None)
 
 
-class TestProfile(unittest.TestCase):
+class TestManuscript(unittest.TestCase):
     def test_layers(self):
-        base = Profile(ROOT / "examples/vim.profile")
+        base = Manuscript(ROOT / "examples/vim.abm")
         self.assertEqual(base.activate(READY)[0]["A"], "insert")
         vim = load("vim")
         self.assertEqual(vim.activate(READY)[0]["A"], "user.python")
@@ -60,7 +60,7 @@ class TestProfile(unittest.TestCase):
         )
 
     def test_invalid(self):
-        source = (ROOT / "user/bash.profile").read_text()
+        source = (ROOT / "user/bash.abm").read_text()
         cases = [
             source.replace("key: A", f"key: {key}")
             for key in ("LB", "RB", "LT", "RT", "START", "SELECT")
@@ -75,12 +75,12 @@ class TestProfile(unittest.TestCase):
             ]
         )
         with TemporaryDirectory() as tmp:
-            path = Path(tmp) / "layer.profile"
+            path = Path(tmp) / "layer.abm"
             for case in cases:
                 with self.subTest(case=case):
                     path.write_text(case)
                     with self.assertRaises(ValueError):
-                        Profile(ROOT / "examples/bash.profile", path)
+                        Manuscript(ROOT / "examples/bash.abm", path)
 
 
 if __name__ == "__main__":
