@@ -1,17 +1,19 @@
 ---
 version: 2
 id: copy
-revision: 1
+revision: 2
 kind: application
 interface: virtual
 launch: {title: 制作副本, requires: [cp, stat]}
 summary: 复制非空文件到同一目录
 actions:
   duplicate:
-    label: 创建副本
+    label: 创建副本或备份
+    agent: true
+    composable: true
     parameters:
       original: {type: resource, resource: file, label: 原文件}
-      variant: {type: enum, values: [copy, backup], default: copy}
+      variant: {type: enum, label: 副本类型, values: [{id: copy, label: 副本}, {id: backup, label: 备份}], default: copy}
     returns:
       duplicate: {type: resource, resource: file}
     run:
@@ -22,7 +24,8 @@ actions:
       argv: ['--', {input: original}, {output: duplicate}]
       output: {from: original, as: duplicate, suffix: {param: variant, map: {copy: '.copy', backup: '.bak'}}}
     verify:
-      timeout_ms: 1000
+      timeout_ms: 30000
+      same_bytes: original
       probe:
         program: stat
         argv: [-Lc, '{"bytes":%s}', '--', {output: duplicate}]

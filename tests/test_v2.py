@@ -46,13 +46,26 @@ class V2(unittest.TestCase):
                     p.write_text(raw.replace(old, new, 1))
                     with self.assertRaises(ValueError):
                         Catalog(
-                            [
-                                Recipe(p if k == name else v)
-                                for k, v in SOURCES.items()
-                            ]
+                            [Recipe(p if k == name else v) for k, v in SOURCES.items()]
                         )
             with self.assertRaises(ValueError):
                 Catalog(files + files)
+
+    def test_named_results(self):
+        catalog = Catalog([Recipe(p) for p in SOURCES.values()])
+        node = catalog.template("archive", "start")
+        self.assertEqual((node["id"], node["action"]), ("archive", "start"))
+        spec = node["spec"]
+        self.assertEqual(
+            spec["run"]["steps"][1]["args"]["original"], {"step": 0, "field": "output"}
+        )
+        self.assertEqual(spec["returns"]["compressed"]["from"], ["encode", "output"])
+        self.assertEqual(
+            spec["returns"]["backup_file"]["from"], ["backup", "duplicate"]
+        )
+        self.assertEqual(
+            node["children"][0]["spec"]["returns"]["output"]["carrier"], "file"
+        )
 
     def test_scope(self):
         audio = Recipe(SOURCES["audio"])
@@ -120,3 +133,97 @@ actions:
             self.assertEqual(set(runtime.loaded), {"launch"})
             with self.assertRaises(ValueError):
                 Catalog([app])
+
+    def test_yaml_and_size_limit(self):
+        browser = SOURCES["browser"].read_text()
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "test.abr"
+            for replacement in [
+                "id: &unused browser",
+                "id: !!str browser",
+                "<<: {id: browser}",
+            ]:
+                p.write_text(browser.replace("id: browser", replacement))
+                with self.assertRaises(ValueError):
+                    Recipe(p)
+            raw = browser.replace("\n", "\r\n").encode()
+            p.write_bytes(raw.ljust(65536))
+            Recipe(p)
+            p.write_bytes(raw.ljust(65537))
+            with self.assertRaises(ValueError):
+                Recipe(p)
+
+    def test_state_arguments(self):
+        from ab_results import sequence_outputs, step_args
+        from capability import requirements
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "sample.abr"
+            p.write_text(
+                SOURCES["compressor"]
+                .read_text()
+                .replace(
+                    "actions:",
+                    "state:\n  preset: {type: enum, values: [high, standard], provider: prefs@1, field: quality}\nactions:",
+                )
+                .replace("{param: quality}", "{state: preset}")
+                .replace(
+                    "bindings: []",
+                    "bindings: [{trigger: {kind: press, key: A}, action: compress}]",
+                )
+            )
+            app = Recipe(p)
+            catalog = Catalog([app, Recipe(SOURCES["ffmpeg"])])
+            self.assertIn(
+                ("read", "prefs@1", "quality"), requirements(app.data, "compress")
+            )
+            cache = Path(tmp) / "cache"
+            app.build(cache)
+            runtime = Runtime(cache)
+            args = {"source": {"resource": "video", "handle": "input"}}
+            valid = {"preset": "high"}
+            node, _ = catalog.plan("compressor", "compress", args, valid, True)
+            self.assertEqual(step_args(node, 0, args, valid, [])["quality"], "high")
+            self.assertEqual(runtime.inputs(valid), {"A": "compress"})
+            self.assertNotIn("preset", json.dumps(runtime.context(valid)))
+            output = {"output": {"resource": "video", "handle": "done"}}
+            self.assertEqual(sequence_outputs(node, [output]), output)
+            for state in [{}, {"preset": "compact"}, {"preset": 1}]:
+                self.assertEqual(app.activate(state), ({}, {}))
+                self.assertEqual(runtime.inputs(state), {})
+                self.assertEqual(app.context(state)["actions"], {})
+                self.assertEqual(runtime.context(state)["parameters"], {})
+                self.assertEqual(forms(app.data, state=state), [])
+                with self.assertRaises(ValueError):
+                    runtime.plan("compress", state)
+                with self.assertRaises(ValueError):
+                    catalog.plan("compressor", "compress", args, state)
+                with self.assertRaises(ValueError):
+                    step_args(node, 0, args, state, [])
+
+    def test_parameter_and_receipt_evidence(self):
+        from ab_results import verify_result
+
+        audio = Recipe(SOURCES["audio"])
+        node = Catalog([audio]).template("audio", "set_volume")
+        args = {"volume": 0}
+        self.assertEqual(verify_result(node, args, {"state": {"volume": 0}}, {}), {})
+        for value in [False, 1, "0", None]:
+            with self.assertRaises(ValueError):
+                verify_result(node, args, {"state": {"volume": value}}, {})
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "receipt.abr"
+            p.write_text(
+                SOURCES["audio"]
+                .read_text()
+                .replace("field: volume, equals: {param: volume}", "receipt: true")
+            )
+            node = Catalog([Recipe(p)]).template("audio", "set_volume")
+            self.assertEqual(verify_result(node, args, {"receipt": True}, {}), {})
+            for invalid in [
+                {"receipt": 1},
+                {"receipt": False},
+                {"state": {"volume": 0}},
+            ]:
+                with self.assertRaises(ValueError):
+                    verify_result(node, args, invalid, {})

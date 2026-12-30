@@ -61,13 +61,13 @@
  ],
  [
   "vim",
-  "key: A",
-  "key: RT"
+  "kind: press, key: A",
+  "kind: press, key: RT"
  ],
  [
   "vim",
-  "key: A",
-  "key: B"
+  "kind: press, key: A",
+  "kind: press, key: B"
  ],
  [
   "vim",
@@ -226,7 +226,7 @@
  ],
  [
   "vim",
-  "1.0.0",
+  "1.0.2",
   "^1"
  ],
  [
@@ -248,5 +248,50 @@
   "vim",
   "key: i}",
   "key: \"-i\"}"
+ ],
+ [
+  "pipeline",
+  "id: backup",
+  "id: encode"
+ ],
+ [
+  "pipeline",
+  "from: [encode, output]",
+  "from: [backup, duplicate]"
+ ],
+ [
+  "pipeline",
+  "from: [backup, duplicate]",
+  "from: [encode, output]"
+ ],
+ [
+  "pipeline",
+  "from: [backup, duplicate]",
+  "from: [backup, nonexistent]"
+ ],
+ [
+  "pipeline",
+  "from: [encode, output]",
+  "from: [missing, output]"
+ ],
+ [
+  "pipeline",
+  "from: [encode, output]",
+  "from: [encode]"
+ ],
+ [
+  "ffmpeg",
+  ", carrier: file",
+  ""
+ ],
+ [
+  "copy",
+  "same_bytes: original",
+  "same_bytes: missing"
+ ],
+ [
+  "copy",
+  "composable: true",
+  "composable: false"
  ]
 ]

@@ -1,0 +1,18 @@
+{
+  "source": "browser", "revision": 1,
+  "sha256": "59f03e72603df060e94855cef400426075debe059b4813cd1d2a2ef58d3698d5",
+  "action": "open_url", "implements": "web.open_url",
+  "args": {"url": "https://example.org/docs?q=a%20b"},
+  "entries": [
+    {"key": ["desktop", "system", "web"], "name": "浏览器", "links": [], "native": ["launch"], "manual": [], "agent": []},
+    {"key": ["mobile", "system", "web"], "name": "浏览器", "links": [], "native": ["launch", "open_url"], "manual": [], "agent": []},
+    {"key": ["desktop", "store", "web"], "name": "浏览器", "links": ["exact"], "native": ["launch", "open_url"], "manual": ["open_url"], "agent": ["open_url"]},
+    {"key": ["mobile", "store", "web"], "name": "浏览器", "links": ["exact"], "native": ["launch", "open_url"], "manual": ["open_url"], "agent": ["open_url"]},
+    {"key": ["remote", "system", "web"], "name": "浏览器", "links": ["exact"], "native": ["launch", "open_url"], "manual": ["open_url"], "agent": ["open_url"]},
+    {"key": ["desktop", "other", "web"], "name": "浏览器", "links": ["exact", "stale"], "native": ["launch", "open_url"], "manual": [], "agent": []},
+    {"key": ["desktop", "system", "web2"], "name": "浏览器", "links": ["stale"], "native": ["launch"], "manual": [], "agent": []},
+    {"key": ["desktop", "system", "web3"], "name": "浏览器", "links": ["exact"], "native": ["launch"], "manual": [], "agent": []},
+    {"key": ["desktop", "system", "web4"], "name": "浏览器", "links": ["exact"], "native": ["launch", "open_url", "tabs"], "sample": {"muted": false}, "manual": ["mute", "open_url"], "agent": ["open_url"]},
+    {"key": ["desktop", "system", "web5"], "name": "浏览器", "links": ["exact"], "native": ["launch", "open_url", "tabs"], "sample": {}, "manual": ["open_url"], "agent": ["open_url"]}
+  ]
+}

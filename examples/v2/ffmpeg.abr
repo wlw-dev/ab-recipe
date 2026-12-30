@@ -10,10 +10,10 @@ actions:
     composable: true
     agent: true
     parameters:
-      source: {type: resource, resource: video}
-      quality: {type: enum, values: [high, standard, compact]}
+      source: {type: resource, resource: video, label: 源视频}
+      quality: {type: enum, label: 画质, values: [{id: high, label: 高清}, {id: standard, label: 标准}, {id: compact, label: 省空间}], default: standard}
     returns:
-      output: {type: resource, resource: video}
+      output: {type: resource, resource: video, carrier: file, label: 压缩文件}
     run:
       type: call
       executor: process.argv@1

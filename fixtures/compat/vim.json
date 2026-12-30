@@ -1,0 +1,78 @@
+{
+  "source": "vim",
+  "versions": [
+    {"revision": 4, "bridge": "1.0.2", "sha256": "355c5f8bd6e470f63c8dd698d67ff4a16a85b4de8c009fb464211a6e0015784a"},
+    {"revision": 5, "bridge": "1.0.3", "sha256": "47dc4607df9b0cd7a8f9d8ae4a1b0e93fba3b94620144de8558c8094644a1ee4"}
+  ],
+  "component": {
+    "id": "org.ab.vim", "protocol": "ab.bridge@1",
+    "capabilities": ["state.get", "input.key", "input.text", "app.close", "document.save", "document.recent"]
+  },
+  "availability": [
+    {
+      "sample": {"mode": "normal", "modified": true, "blank": false, "tick": 8, "buffer": 2},
+      "manual": ["append", "down", "insert", "left", "right", "save", "undo", "up"],
+      "agent": ["insert"], "public_state": {"mode": "normal"},
+      "remote_manual": ["insert"]
+    },
+    {
+      "sample": {"mode": "normal", "modified": false, "blank": true},
+      "manual": ["append", "down", "insert", "left", "quit", "recent", "right", "up"],
+      "agent": ["insert"], "public_state": {"mode": "normal"},
+      "remote_manual": ["insert"]
+    },
+    {
+      "sample": {"mode": "normal", "modified": false, "blank": false},
+      "manual": ["append", "down", "insert", "left", "quit", "right", "up"],
+      "agent": ["insert"], "public_state": {"mode": "normal"},
+      "remote_manual": ["insert"]
+    },
+    {
+      "sample": {"mode": "normal"},
+      "manual": ["append", "down", "insert", "left", "right", "up"],
+      "agent": ["insert"], "public_state": {"mode": "normal"},
+      "remote_manual": ["insert"]
+    },
+    {
+      "sample": {"mode": "normal", "modified": 0, "blank": true},
+      "manual": ["append", "down", "insert", "left", "right", "up"],
+      "agent": ["insert"], "public_state": {"mode": "normal"},
+      "remote_manual": ["insert"]
+    },
+    {
+      "sample": {"mode": "insert", "modified": true},
+      "manual": ["dictate", "erase", "newline", "normal"],
+      "agent": ["normal"], "public_state": {"mode": "insert"},
+      "remote_manual": ["normal"]
+    },
+    {"sample": {"modified": true}, "manual": [], "agent": [], "public_state": {}, "remote_manual": []},
+    {"sample": {"mode": "visual"}, "manual": [], "agent": [], "public_state": {}, "remote_manual": []},
+    {"sample": {"mode": 1}, "manual": [], "agent": [], "public_state": {}, "remote_manual": []}
+  ],
+  "bindings": {"A": "insert", "B": "normal", "Y": "save", "X": "recent", "fn:B": "quit", "fn:X": "undo"},
+  "actions": {
+    "insert": {"when": {"mode": "normal"}, "method": "input.key", "verify": {"field": "mode", "equals": "insert", "timeout_ms": 150}},
+    "normal": {"when": {"mode": "insert"}, "method": "input.key", "verify": {"field": "mode", "equals": "normal", "timeout_ms": 150}},
+    "save": {"when": {"mode": "normal", "modified": true}, "method": "document.save", "verify": null},
+    "recent": {"when": {"mode": "normal", "modified": false, "blank": true}, "method": "document.recent", "verify": null},
+    "quit": {"when": {"mode": "normal", "modified": false}, "method": "app.close", "verify": null}
+  },
+  "verification": [
+    {"action": "insert", "evidence": {"state": {"mode": "insert"}}, "verified": true},
+    {"action": "normal", "evidence": {"state": {"mode": "normal"}}, "verified": true},
+    {"action": "insert", "evidence": {"state": {"mode": "normal"}}, "verified": false},
+    {"action": "normal", "evidence": {"state": {}}, "verified": false},
+    {"action": "insert", "evidence": {"receipt": true}, "verified": false},
+    {"action": "save", "evidence": {"state": {"modified": false}}, "verified": false},
+    {"action": "quit", "evidence": {"receipt": true}, "verified": false}
+  ],
+  "preflight": [
+    {"component": "exact", "live": ["state.get", "input.key"], "remote_manual": ["insert"]},
+    {"component": "missing", "live": [], "remote_manual": []},
+    {"component": "other_version", "live": ["state.get", "input.key"], "remote_manual": []},
+    {"component": "other_protocol", "live": ["state.get", "input.key"], "remote_manual": []},
+    {"component": "missing_method", "live": ["state.get", "input.key"], "remote_manual": []},
+    {"component": "exact", "live": ["state.get"], "remote_manual": []},
+    {"component": "exact", "live": ["input.key"], "remote_manual": []}
+  ]
+}

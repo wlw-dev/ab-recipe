@@ -1,16 +1,10 @@
 """AB Recipe 草案的只读参考实现。仅生成动作计划，不向应用发送输入。"""
 
+import hashlib
 import json
 from pathlib import Path
 
-
-def require(cond, message):
-    if not cond:
-        raise ValueError(message)
-
-
-def line(x):
-    return type(x) is str and x.isprintable() and bool(x.strip())
+from ab_values import enabled, line, require
 
 
 def check_action(action):
@@ -52,16 +46,21 @@ def check_action(action):
         require(line(value), "动作只接受单行文本")
 
 
-def parse(path):
+def _parse(path):
     import yaml
 
     class Loader(yaml.SafeLoader):
         def compose_node(self, parent, index):
             if self.check_event(yaml.AliasEvent):
                 raise ValueError("不支持 YAML 别名")
+            event = self.peek_event()
+            if event.anchor is not None or event.tag is not None:
+                self.explicit_yaml = True
             return super().compose_node(parent, index)
 
         def construct_mapping(self, node, deep=False):
+            if any(k.tag == "tag:yaml.org,2002:merge" for k, _ in node.value):
+                self.explicit_yaml = True
             mapping = super().construct_mapping(node, deep=deep)
             if len(mapping) != len(node.value) or not all(
                 type(k) is str for k in mapping
@@ -70,17 +69,22 @@ def parse(path):
             return mapping
 
     require(Path(path).suffix == ".abr", "仅支持 .abr 文件")
-    with Path(path).open(encoding="utf8") as f:
-        text = f.read(65537)
+    with Path(path).open("rb") as f:
+        raw = f.read(65537)
+    text = raw.decode("utf8").replace("\r\n", "\n")
     require(
-        len(text.encode()) <= 65536 and text.startswith("---\n"),
+        len(raw) <= 65536 and text.startswith("---\n"),
         "缺少文件头或超过 64 KiB",
     )
     head, sep, body = text[4:].partition("\n---\n")
     require(sep, "缺少结束标记")
     try:
-        data = yaml.load(head, Loader=Loader)
-    except yaml.YAMLError as e:
+        loader = Loader(head)
+        try:
+            data = loader.get_single_data()
+        finally:
+            loader.dispose()
+    except (yaml.YAMLError, RecursionError, OverflowError) as e:
         raise ValueError("YAML 无效") from e
     require(
         type(data) is dict
@@ -92,12 +96,22 @@ def parse(path):
         type(data.get("actions")) is dict and type(data.get("bindings")) is list,
         "缺少动作或绑定",
     )
-    return data, body.strip()
+    if data["version"] == 2:
+        require(
+            not getattr(loader, "explicit_yaml", False),
+            "不支持 YAML 标签、锚点或合并键",
+        )
+    return data, body.strip(), hashlib.sha256(raw).hexdigest()
+
+
+def parse(path):
+    data, manual, _ = _parse(path)
+    return data, manual
 
 
 class Recipe:
     def __init__(self, base, overlay=None):
-        data, self.manual = parse(base)
+        data, self.manual, self.source_digest = _parse(base)
         self.version = data["version"]
         if self.version == 2:
             import capability
@@ -113,6 +127,9 @@ class Recipe:
             self.launch = data.get("launch")
             self.keys = {}
             self.actions = data["actions"]
+            self._state_args = {
+                n: capability.state_args(data, a) for n, a in self.actions.items()
+            }
             self._apply({"actions": {}, "bindings": data["bindings"]}, False)
             return
         require(
@@ -148,6 +165,7 @@ class Recipe:
                 "启动入口须声明命令依赖",
             )
         self.actions = {}
+        self._state_args = {}
         self.keys = {}
         self._apply(data, False)
         if overlay:
@@ -203,9 +221,30 @@ class Recipe:
             seen.add(key)
             self.keys[key] = name
 
-    def activate(self, state):
-        live = available(self.actions, state)
+    def _candidates(self, state, agent, keep):
+        for name, action in self.actions.items():
+            if agent and not action.get("agent"):
+                continue
+            if enabled(action, state, self._state_args.get(name, {})) and (
+                keep is None or keep(name)
+            ):
+                yield name, action
+
+    def activate(self, state, *, keep=None):
+        """本地手动绑定和完整动作定义，不适合直接导出。"""
+        live = dict(self._candidates(state, False, keep))
         return {k: name for k, name in self.keys.items() if name in live}, live
+
+    def available_actions(self, state, *, agent=False, keep=None):
+        """按 ID 投影候选语义，不含绑定、条件、步骤、执行器或实际参数值。"""
+        return [
+            {
+                "id": name,
+                "label": action["label"],
+                **{k: action[k] for k in ("implements", "parameters") if k in action},
+            }
+            for name, action in sorted(self._candidates(state, agent, keep))
+        ]
 
     def sections(self):
         # 导入时只解析一次。各消费端独立读取自己的文件。
@@ -214,6 +253,18 @@ class Recipe:
         }
         if self.version == 2:
             from capability import forms
+
+            # 缓存只保留本地筛选所需约束，不把组合载荷写入输入或助手分区。
+            for name, fields in self._state_args.items():
+                if fields:
+                    labels[name]["state_args"] = {
+                        key: {
+                            k: v
+                            for k, v in t.items()
+                            if k in ("type", "values", "min", "max")
+                        }
+                        for key, t in fields.items()
+                    }
 
             return {
                 "form": forms(self.data),
@@ -268,8 +319,8 @@ class Recipe:
             },
         }
 
-    def context(self, state):
-        return context(self.sections()["agent"], state)
+    def context(self, state, *, keep=None):
+        return context(self.sections()["agent"], state, keep)
 
     def build(self, directory):
         directory = Path(directory)
@@ -283,22 +334,19 @@ class Recipe:
             )
 
 
-def available(actions, state):
+def available(actions, state, keep=None):
     return {
         name: a
         for name, a in actions.items()
-        if all(
-            type(state.get(k)) is type(v) and state[k] == v
-            for k, v in a["when"].items()
-        )
+        if enabled(a, state, a.get("state_args", {})) and (keep is None or keep(name))
     }
 
 
-def context(agent, state):
+def context(agent, state, keep=None):
     if "state" in agent:
         from ab_values import accepts
 
-        live = available(agent["actions"], state)
+        live = available(agent["actions"], state, keep)
         return {
             "app": agent["app"],
             "manual": agent["manual"],
@@ -319,7 +367,7 @@ def context(agent, state):
         "manual": agent["manual"],
         "state": {"mode": state["mode"]} if line(state.get("mode")) else {},
         "actions": {
-            n: a["label"] for n, a in available(agent["actions"], state).items()
+            n: a["label"] for n, a in available(agent["actions"], state, keep).items()
         },
     }
 
@@ -338,17 +386,23 @@ class Runtime:
             )
         return self.loaded[name]
 
-    def context(self, state):
-        return context(self._read("agent"), state)
+    def context(self, state, *, keep=None):
+        return context(self._read("agent"), state, keep)
 
-    def inputs(self, state):
+    def inputs(self, state, *, keep=None):
         section = self._read("input")
-        actions = available(section["actions"], state)
+        actions = available(section["actions"], state, keep)
         return {k: n for k, n in section["bindings"].items() if n in actions}
 
     def plan(self, name, state):
         action = self._read("run")[name]
-        require(available({name: action}, state), "动作条件已变化")
+        if action["run"]["type"] == "sequence":
+            from capability import state_args
+
+            fields = state_args({"state": self._read("state")}, action)
+        else:
+            fields = {}
+        require(enabled(action, state, fields), "动作条件已变化")
         return action["run"]
 
     def installation(self, present, providers):

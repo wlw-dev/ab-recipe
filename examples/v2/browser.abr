@@ -1,0 +1,33 @@
+---
+version: 2
+id: browser
+revision: 1
+kind: application
+interface: gui
+match: [org.example.Browser]
+summary: 在选定的浏览器中打开网页
+state:
+  muted: {provider: example.tabs@1, field: muted, type: boolean}
+actions:
+  open_url:
+    label: 打开网址
+    implements: web.open_url
+    agent: true
+    parameters:
+      url: {type: string, label: 网页地址}
+    run: {type: call, executor: example.web@1, method: open_url}
+  mute:
+    label: 将当前标签页静音
+    when: {muted: false}
+    run: {type: call, executor: example.tabs@1, method: mute}
+    verify: {field: muted, equals: true, timeout_ms: 500}
+ui:
+  type: form
+  primary: open_url
+  fields:
+    - {parameter: url, presentation: text}
+bindings:
+  - {trigger: {kind: press, key: A}, action: open_url}
+  - {trigger: {kind: press, key: X}, action: mute}
+---
+只提交用户确认的 HTTP 或 HTTPS 网页地址。提交后仍需检查页面是否加载。

@@ -1,0 +1,43 @@
+{
+  "sources": [
+    {"source": "pipeline", "id": "archive", "revision": 1, "sha256": "d44d463e1dc1ec466667790e56c98ea6a2d1f62be2eed980747b4f98bbbbd80f"},
+    {"source": "ffmpeg", "id": "ffmpeg", "revision": 2, "sha256": "c592f94506a07aefaa2634d4226cf845619753f077cf301ac12b3ca095ff78d6"},
+    {"source": "copy", "id": "copy", "revision": 2, "sha256": "a22276420a62b20f41eed04c2ca152ecd8d28c79a61026d4658d2749bb3e7dab"}
+  ],
+  "action": "start", "agent": false,
+  "requires": ["ffmpeg", "ffprobe", "cp", "stat"],
+  "fields": ["source"],
+  "args": {"source": {"resource": "video", "handle": "input"}},
+  "steps": [
+    {
+      "id": "encode", "target": "ffmpeg", "action": "compress",
+      "args": {"source": {"resource": "video", "handle": "input"}, "quality": "standard"},
+      "suffix": "-standard.mp4",
+      "evidence": {"probe": {"streams": [{"codec_name": "h264", "nb_read_packets": "12"}]}},
+      "outputs": {"output": {"resource": "video", "handle": "encoded"}}
+    },
+    {
+      "id": "backup", "target": "copy", "action": "duplicate",
+      "args": {"original": {"resource": "file", "handle": "view"}, "variant": "backup"},
+      "suffix": ".bak",
+      "evidence": {"probe": {"bytes": 120}, "same_bytes": true},
+      "outputs": {"duplicate": {"resource": "file", "handle": "copied"}}
+    }
+  ],
+  "outputs": {
+    "compressed": {"resource": "video", "handle": "encoded"},
+    "backup_file": {"resource": "file", "handle": "copied"}
+  },
+  "reject_without": [
+    ["sequence"], ["call", "process.argv@1", "run"], ["program", "ffmpeg"],
+    ["probe", "ffprobe"], ["program", "cp"], ["probe", "stat"], ["same_bytes"]
+  ],
+  "invalid_evidence": [
+    {"step": 0, "evidence": {"probe": {"streams": [{"codec_name": "vp9", "nb_read_packets": "12"}]}}},
+    {"step": 0, "evidence": {"probe": {"streams": [{"codec_name": "h264", "nb_read_packets": "0"}]}}},
+    {"step": 0, "evidence": {"receipt": true}},
+    {"step": 1, "evidence": {"probe": {"bytes": 0}, "same_bytes": true}},
+    {"step": 1, "evidence": {"probe": {"bytes": 120}}},
+    {"step": 1, "evidence": {"probe": {"bytes": 120}, "same_bytes": false}}
+  ]
+}

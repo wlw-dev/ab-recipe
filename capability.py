@@ -1,6 +1,15 @@
 """v2 描述导入与纯计划。无设备发现、执行器或模型依赖。"""
 
-from ab_values import choices, accepts, ident, integer, line, normalize, require
+from ab_values import (
+    choices,
+    accepts,
+    enabled,
+    ident,
+    integer,
+    line,
+    normalize,
+    require,
+)
 
 
 def shape(obj, keys):
@@ -46,10 +55,12 @@ def types(fields, role):
             + {
                 "state": "agent provider field",
                 "param": "default required",
-                "return": "",
+                "return": "from carrier",
             }[role],
         )
         require("label" not in t or line(t["label"]), "名称无效")
+        if "carrier" in t:
+            require(t["carrier"] == "file" and kind == "resource", "无效载体")
         if role == "state":
             require(
                 protocol(t.get("provider"))
@@ -104,16 +115,19 @@ def compatible(src, dst):
 def reference(x, t, params, state, prior):
     if type(x) is not dict:
         return accepts(t, x)
-    if set(x) == {"param"}:
+    if set(x) == {"param"} and ident(x["param"]):
         src = params.get(x["param"])
-    elif set(x) == {"state"}:
+    elif set(x) == {"state"} and ident(x["state"]):
         src = state.get(x["state"])
     elif (
         set(x) == {"step", "field"}
+        and ident(x["field"])
         and integer(x["step"])
         and 0 <= x["step"] < len(prior)
     ):
         src = prior[x["step"]].get(x["field"])
+        if src and src.get("carrier") == "file" and t.get("resource") == "file":
+            return True
     else:
         return False
     return src is not None and compatible(src, t)
@@ -213,6 +227,14 @@ def validate(d):
         )
         run = a.get("run")
         require(type(run) is dict, "缺少执行方式")
+        for t in a["returns"].values():
+            require(
+                "carrier" not in t or run.get("executor") == "process.argv@1",
+                "载体只能由受管进程声明",
+            )
+            require(
+                "from" not in t or run.get("type") == "sequence", "叶子不能重定向结果"
+            )
         if run.get("executor") == "process.argv@1":
             validate_process(a)
             continue
@@ -223,15 +245,42 @@ def validate(d):
                 type(steps) is list and 1 <= len(steps) <= 16 and "verify" not in a,
                 "组合无效",
             )
-            for s in steps:
-                shape(s, "target revision action args")
+            names = {}
+
+            def locate(pair):
+                require(
+                    type(pair) is list
+                    and len(pair) == 2
+                    and all(map(ident, pair))
+                    and pair[0] in names,
+                    "步骤引用无效",
+                )
+                return names[pair[0]], pair[1]
+
+            for i, s in enumerate(steps):
+                shape(s, "id target revision action args")
+                require(type(s.get("args")) is dict, "步骤参数无效")
+                for key, x in s["args"].items():
+                    if type(x) is dict and "state" in x:
+                        require(
+                            ident(x["state"]) and x["state"] in state, "状态引用无效"
+                        )
+                    if type(x) is dict and "from" in x:
+                        shape(x, "from")
+                        pos, field = locate(x["from"])
+                        s["args"][key] = {"step": pos, "field": field}
+                if "id" in s:
+                    require(ident(s["id"]) and s["id"] not in names, "步骤名重复或无效")
+                    names[s["id"]] = i
                 require(
                     ident(s.get("target"))
                     and ident(s.get("action"))
-                    and revision(s.get("revision"))
-                    and type(s.get("args")) is dict,
+                    and revision(s.get("revision")),
                     "步骤无效",
                 )
+            for t in a["returns"].values():
+                if "from" in t:
+                    locate(t["from"])
         else:
             extra = ""
             if run.get("executor") in ("ab.bridge@1", "wayland@1"):
@@ -272,7 +321,82 @@ def validate(d):
         forms(d)
 
 
-def forms(d):
+def state_args(d, action):
+    return {
+        x["state"]: d["state"][x["state"]]
+        for step in action["run"].get("steps", [])
+        for x in step["args"].values()
+        if type(x) is dict and "state" in x
+    }
+
+
+def return_slots(spec):
+    """导入检查和运行时结果投影共用同一套返回映射。"""
+    steps = spec["run"]["steps"]
+    names = {step["id"]: i for i, step in enumerate(steps) if "id" in step}
+    for name, t in spec["returns"].items():
+        if "from" in t:
+            step, field = t["from"]
+            yield name, names[step], field
+        else:
+            yield name, len(steps) - 1, name
+
+
+def project_state(d, samples):
+    """从同一实例的本次有效采样投影，剔除未知、缺失和类型错误的字段。"""
+    state = {}
+    for name, t in d["state"].items():
+        sample = samples.get(t["provider"])
+        if type(sample) is dict and accepts(t, sample.get(t["field"])):
+            state[name] = sample[t["field"]]
+    return state
+
+
+def requirements(d, name):
+    """本层的适配能力，含验证回读。组合子节点由 plan 逐个检查。"""
+    action = d["actions"][name]
+    run = action["run"]
+    verify = action.get("verify", {})
+    fields = action["when"].keys() | state_args(d, action).keys()
+    if "field" in verify:
+        fields.add(verify["field"])
+    needs = {
+        ("read", d["state"][k]["provider"], d["state"][k]["field"]) for k in fields
+    }
+    if run["type"] == "sequence":
+        needs.add(("sequence",))
+    else:
+        needs.add(("call", run["executor"], run["method"]))
+    if "program" in run:
+        needs.add(("program", run["program"]))
+    if "probe" in verify:
+        needs.add(("probe", verify["probe"]["program"]))
+    if "same_bytes" in verify:
+        needs.add(("same_bytes",))
+    if "receipt" in verify:
+        needs.add(("receipt",))
+    return needs
+
+
+def check_bridges(d, components):
+    """核对宿主提供的受信组件清单。当前连接的实际方法还须另行检查。"""
+    for dep in d.get("bridges", []):
+        item = components.get(dep["id"])
+        require(
+            type(item) is dict and item.get("id", dep["id"]) == dep["id"], "桥接缺失"
+        )
+        require(item.get("version") == dep["version"], "桥接版本冲突")
+        require(item.get("protocol") == dep["protocol"], "桥接协议不兼容")
+        caps = item.get("capabilities")
+        require(
+            type(caps) is list
+            and all(map(ident, caps))
+            and set(dep["capabilities"]) <= set(caps),
+            "桥接能力缺失",
+        )
+
+
+def forms(d, *, state=None, keep=None):
     ui = d.get("ui", {})
     shape(ui, "type primary fields")
     primary = ui.get("primary")
@@ -286,6 +410,10 @@ def forms(d):
     result = []
     for name in sorted(d["actions"], key=lambda n: (n != primary, n)):
         a = d["actions"][name]
+        if state is not None and not enabled(a, state, state_args(d, a)):
+            continue
+        if keep is not None and not keep(name):
+            continue
         params = a["parameters"]
         order = {}
         if name == primary:
@@ -335,6 +463,27 @@ class Catalog:
             if item.version == 2:
                 for name, a in item.actions.items():
                     self.template(item.id, name, a.get("agent", False))
+
+    def native_recipe(self, links):
+        """同一节点、来源、原生入口的所有受信关联报告。缺报或矛盾一律不附加。"""
+        links = list(links)
+        if not links or not links[0] or any(link != links[0] for link in links):
+            return None
+        if type(links[0]) not in (list, tuple) or len(links[0]) != 2:
+            return None
+        name, digest = links[0]
+        if type(name) is not str:
+            return None
+        item = self.index.get(name)
+        if item is None or item.source_digest != digest:
+            return None
+        if item.version == 2 and item.data.get("interface") not in (
+            "gui",
+            "tui",
+            "cli",
+        ):
+            return None
+        return item
 
     def bridge_plan(self):
         plan = {}
@@ -387,13 +536,13 @@ class Catalog:
                 prior.append(child["spec"]["returns"])
                 children.append(child)
             if prior:
-                require(
-                    all(
-                        k in prior[-1] and compatible(prior[-1][k], t)
-                        for k, t in a["returns"].items()
-                    ),
-                    "组合返回不兼容",
-                )
+                for k, i, result_field in return_slots(a):
+                    t = a["returns"][k]
+                    require(
+                        result_field in prior[i]
+                        and compatible(prior[i][result_field], t),
+                        "组合返回不兼容",
+                    )
             return {
                 "id": key[0],
                 "revision": item.data["revision"],
@@ -405,17 +554,18 @@ class Catalog:
 
         return expand((target, name), [])
 
-    def plan(self, target, name, args, state, agent=False):
+    def plan(self, target, name, args, state, agent=False, *, allow=None):
         node = self.template(target, name, agent)
         spec = node["spec"]
-        require(
-            all(
-                type(state.get(k)) is type(v) and state[k] == v
-                for k, v in spec["when"].items()
-            ),
-            "条件不满足",
-        )
-        return node, normalize(spec["parameters"], args)
+        require(enabled(spec, state, state_args(node, spec)), "条件不满足")
+        params = normalize(spec["parameters"], args)
+        if allow is not None:
+            pending = [node]
+            while pending:
+                part = pending.pop()
+                require(allow(self.index[part["id"]], part["action"]), "宿主未开放动作")
+                pending.extend(reversed(part["children"]))
+        return node, params
 
 
 def validate_process(a):
@@ -462,7 +612,8 @@ def validate_process(a):
 
     require(mapped(out["suffix"], True), "输出命名无效")
     verify = a["verify"]
-    shape(verify, "timeout_ms probe")
+    shape(verify, "timeout_ms probe same_bytes")
+    require(verify.get("same_bytes", src) == src, "比对必须使用原输入槽位")
     require(
         integer(verify["timeout_ms"]) and 1 <= verify["timeout_ms"] <= 30000,
         "验证期限无效",

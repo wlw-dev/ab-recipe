@@ -71,3 +71,15 @@ def resolve(x, params, state, results):
     ):
         return results[x["step"]][x["field"]]
     raise ValueError("无效引用")
+
+
+def enabled(action, state, fields):
+    """只检查已知条件及组合所引用的状态。缺失、错误类型均不满足。"""
+    return (
+        type(state) is dict
+        and all(
+            type(state.get(k)) is type(v) and state[k] == v
+            for k, v in action["when"].items()
+        )
+        and all(accepts(t, state.get(k)) for k, t in fields.items())
+    )

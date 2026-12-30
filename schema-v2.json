@@ -4,16 +4,25 @@
   "$defs": {
     "id": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+      "not": {
+        "pattern": "\\s"
+      }
     },
     "protocol": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}@[1-9][0-9]{0,9}$"
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}@[1-9][0-9]{0,9}$",
+      "not": {
+        "pattern": "\\s"
+      }
     },
     "line": {
       "type": "string",
       "minLength": 1,
-      "pattern": "\\S"
+      "pattern": "\\S",
+      "not": {
+        "pattern": "[\\x00-\\x1f\\x7f-\\x9f]"
+      }
     },
     "int": {
       "type": "integer",
@@ -107,6 +116,23 @@
             "step",
             "field"
           ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/id"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "from"
+          ],
+          "additionalProperties": false
         }
       ]
     },
@@ -334,6 +360,96 @@
               ]
             }
           }
+        },
+        {
+          "if": {
+            "required": [
+              "default"
+            ]
+          },
+          "then": {
+            "properties": {
+              "required": {
+                "const": false
+              },
+              "type": {
+                "not": {
+                  "const": "resource"
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "required": {
+                "const": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "integer"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "boolean"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "string"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "enum"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "string"
+              }
+            }
+          }
         }
       ]
     },
@@ -368,6 +484,17 @@
         },
         "resource": {
           "$ref": "#/$defs/id"
+        },
+        "from": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "carrier": {
+          "const": "file"
         }
       },
       "additionalProperties": false,
@@ -441,6 +568,20 @@
               ]
             }
           }
+        },
+        {
+          "if": {
+            "required": [
+              "carrier"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "const": "resource"
+              }
+            }
+          }
         }
       ]
     },
@@ -464,6 +605,9 @@
           "additionalProperties": {
             "$ref": "#/$defs/value"
           }
+        },
+        "id": {
+          "$ref": "#/$defs/id"
         }
       },
       "additionalProperties": false,
@@ -509,6 +653,58 @@
             "type",
             "executor",
             "method"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "executor": {
+                    "enum": [
+                      "ab.bridge@1",
+                      "wayland@1"
+                    ]
+                  },
+                  "method": {
+                    "const": "input.key"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "key"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "key": false
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "executor": {
+                    "enum": [
+                      "ab.bridge@1",
+                      "wayland@1"
+                    ]
+                  },
+                  "method": {
+                    "const": "terminal.exec"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "program"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "program": false
+                }
+              }
+            }
           ]
         },
         {
@@ -655,6 +851,9 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 30000
+            },
+            "same_bytes": {
+              "$ref": "#/$defs/id"
             },
             "probe": {
               "type": "object",
@@ -804,7 +1003,92 @@
       "required": [
         "label",
         "run"
-      ]
+      ],
+      "if": {
+        "properties": {
+          "run": {
+            "properties": {
+              "type": {
+                "const": "sequence"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "verify": false,
+          "returns": {
+            "additionalProperties": {
+              "properties": {
+                "carrier": false
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "returns": {
+            "additionalProperties": {
+              "properties": {
+                "from": false
+              }
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "run": {
+              "properties": {
+                "executor": {
+                  "const": "process.argv@1"
+                }
+              }
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "verify",
+            "returns"
+          ],
+          "properties": {
+            "verify": {
+              "required": [
+                "probe"
+              ]
+            },
+            "returns": {
+              "minProperties": 1,
+              "maxProperties": 1,
+              "additionalProperties": {
+                "properties": {
+                  "type": {
+                    "const": "resource"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "verify": {
+              "properties": {
+                "probe": false
+              }
+            },
+            "returns": {
+              "additionalProperties": {
+                "properties": {
+                  "carrier": false
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "binding": {
       "type": "object",
@@ -1055,7 +1339,10 @@
     "actions": {
       "type": "object",
       "propertyNames": {
-        "$ref": "#/$defs/id"
+        "$ref": "#/$defs/id",
+        "not": {
+          "pattern": "^user\\."
+        }
       },
       "additionalProperties": {
         "$ref": "#/$defs/action"

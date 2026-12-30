@@ -2,14 +2,17 @@
 version: 2
 id: vim
 kind: application
-revision: 2
+revision: 4
 interface: tui
 match: [vim, vim.basic]
 launch: {title: Vim, argv: [vim], requires: [vim]}
 summary: Vim 编辑器
 bridges:
-  - {id: org.ab.vim, version: 1.0.0, protocol: ab.bridge@1, capabilities: [state.get, input.key, input.text, app.close]}
+  - {id: org.ab.vim, version: 1.0.2, protocol: ab.bridge@1, capabilities: [state.get, input.key, input.text, app.close, document.save, document.recent]}
 state:
+  blank: {provider: ab.bridge@1, field: blank, type: boolean}
+  buffer: {provider: ab.bridge@1, field: buffer, type: integer, min: 0, max: 2147483647}
+  tick: {provider: ab.bridge@1, field: tick, type: integer, min: 0, max: 9007199254740991}
   modified: {provider: ab.bridge@1, field: modified, type: boolean}
   mode: {provider: ab.bridge@1, field: mode, type: enum, values: [normal, insert], agent: true}
 actions:
@@ -30,6 +33,12 @@ actions:
   right: {label: 右移, when: {mode: normal}, run: {type: call, executor: ab.bridge@1, method: input.key, key: l}}
   up: {label: 上移, when: {mode: normal}, run: {type: call, executor: ab.bridge@1, method: input.key, key: k}}
   down: {label: 下移, when: {mode: normal}, run: {type: call, executor: ab.bridge@1, method: input.key, key: j}}
+  save: {label: 保存为新文稿, when: {mode: normal, modified: true}, run: {type: call, executor: ab.bridge@1, method: document.save}}
+  recent: {label: 打开最近文稿, when: {mode: normal, blank: true, modified: false}, run: {type: call, executor: ab.bridge@1, method: document.recent}}
+  undo: {label: 撤销上次编辑, when: {mode: normal, modified: true}, run: {type: call, executor: ab.bridge@1, method: input.key, key: u}}
+  append: {label: 从行尾续写, when: {mode: normal}, run: {type: call, executor: ab.bridge@1, method: input.key, key: A}}
+  newline: {label: 换行, when: {mode: insert}, run: {type: call, executor: ab.bridge@1, method: input.key, key: Return}}
+  erase: {label: 删除前一字, when: {mode: insert}, run: {type: call, executor: ab.bridge@1, method: input.key, key: BackSpace}}
   quit: {label: 关闭未修改的窗口, when: {mode: normal, modified: false}, run: {type: call, executor: ab.bridge@1, method: app.close}}
 bindings:
   - {trigger: {kind: press, key: LEFT}, action: left}
@@ -38,6 +47,12 @@ bindings:
   - {trigger: {kind: press, key: RIGHT}, action: right}
   - {trigger: {kind: press, key: A}, action: insert}
   - {trigger: {kind: press, key: B}, action: normal}
+  - {trigger: {kind: press, key: Y}, action: save}
+  - {trigger: {kind: press, key: X}, action: recent}
+  - {trigger: {kind: press, key: X, layer: fn}, action: undo}
+  - {trigger: {kind: press, key: A, layer: fn}, action: append}
+  - {trigger: {kind: press, key: RIGHT, layer: fn}, action: newline}
+  - {trigger: {kind: press, key: LEFT, layer: fn}, action: erase}
   - {trigger: {kind: press, key: B, layer: fn}, action: quit}
 ---
 Vim 编辑器。先确认编辑模式，保护未保存的文字。

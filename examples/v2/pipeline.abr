@@ -1,0 +1,30 @@
+---
+version: 2
+revision: 1
+id: archive
+kind: application
+interface: virtual
+launch: {title: 压缩与备份, requires: [ffmpeg, ffprobe, cp, stat]}
+actions:
+  start:
+    label: 开始处理
+    parameters:
+      source: {type: resource, resource: video, label: 源视频}
+    run:
+      type: sequence
+      steps:
+        - id: encode
+          target: ffmpeg
+          revision: 2
+          action: compress
+          args: {source: {param: source}, quality: standard}
+        - id: backup
+          target: copy
+          revision: 2
+          action: duplicate
+          args: {original: {from: [encode, output]}, variant: backup}
+    returns:
+      compressed: {type: resource, resource: video, from: [encode, output]}
+      backup_file: {type: resource, resource: file, from: [backup, duplicate]}
+bindings: []
+---
